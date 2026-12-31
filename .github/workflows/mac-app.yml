@@ -18,8 +18,20 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-15
-    timeout-minutes: 30
+    # Several kinds of machine, because GitHub often has no free Mac of one kind.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-26
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    name: ${{ matrix.runner }} (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
         with:
@@ -34,7 +46,7 @@ jobs:
         run: >
           cmake -Bbuild -DCMAKE_BUILD_TYPE=Release -DSKIP_BUILD_TESTS=ON
           -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
-          -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=14
+          -DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch }} -DCMAKE_OSX_DEPLOYMENT_TARGET=14
 
       - name: Build
         run: cmake --build build -j4
@@ -52,10 +64,10 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "$app"
           plutil -extract NSAudioCaptureUsageDescription raw "$app/Contents/Info.plist"
           "$app/Contents/MacOS/deskflow-core" --version
-          ditto -c -k --keepParent "$app" Deskflow-audio-macos-arm64.zip
+          ditto -c -k --keepParent "$app" Deskflow-audio-macos-${{ matrix.arch }}.zip
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Deskflow-audio-macos-arm64
-          path: Deskflow-audio-macos-arm64.zip
+          name: Deskflow-audio-macos-${{ matrix.arch }}-${{ matrix.runner }}
+          path: Deskflow-audio-macos-${{ matrix.arch }}.zip
           if-no-files-found: error
