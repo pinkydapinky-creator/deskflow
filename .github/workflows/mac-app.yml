@@ -39,8 +39,9 @@ jobs:
       - name: Build
         run: cmake --build build -j4
 
+      # One at a time, because several tests write the same settings file.
       - name: Test
-        run: ctest --test-dir build/src/unittests -j4 --timeout 120 --output-on-failure
+        run: ctest --test-dir build/src/unittests --timeout 120 --output-on-failure
 
       - name: Package
         run: |
