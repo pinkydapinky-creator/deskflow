@@ -20,6 +20,9 @@ class IClipboard;
 namespace deskflow {
 class IStream;
 }
+namespace deskflow::audio {
+struct AudioPacket;
+}
 class IEventQueue;
 
 //! Proxy for server implementing protocol version 1.6
@@ -50,6 +53,7 @@ public:
   void onInfoChanged();
   bool onGrabClipboard(ClipboardID);
   void onClipboardChanged(ClipboardID, const IClipboard *);
+  void onAudioCaptured(const deskflow::audio::AudioPacket &packet);
 
   //@}
 

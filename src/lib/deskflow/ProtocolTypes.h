@@ -949,6 +949,33 @@ extern const char *const kMsgDClipboard;
 /** @} */ // end of protocol_clipboard group
 
 /**
+ * @defgroup protocol_audio Audio Messages
+ * @brief Sound played by the secondary, sent to the primary
+ * @{
+ */
+
+/**
+ * @brief Block of live audio
+ *
+ * **Message Code**: `"DAUD"`
+ * **Direction**: Secondary -> Primary
+ * **Format**: `"DAUD%4i%1i%s"`
+ * **Parameters**:
+ * - `$1`: Sample rate in Hz (4 bytes)
+ * - `$2`: Number of channels, 1 or 2 (1 byte)
+ * - `$3`: Interleaved signed 16 bit little endian samples (string)
+ *
+ * Only sent after the primary has set the `AUDS` option to 1 with
+ * kMsgDSetOptions. A peer that does not know this message never sets
+ * the option, so the protocol version does not change.
+ *
+ * @see kMsgDSetOptions
+ */
+extern const char *const kMsgDAudio;
+
+/** @} */ // end of protocol_audio group
+
+/**
  * @defgroup protocol_info Information Messages
  * @brief Computer information and configuration messages
  * @{

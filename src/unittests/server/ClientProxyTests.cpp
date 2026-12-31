@@ -15,6 +15,7 @@
 #include "server/ClientProxy1_7.h"
 #include "server/ClientProxy1_8.h"
 
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <vector>
@@ -62,9 +63,19 @@ public:
   {
   }
 
-  uint32_t read(void *, uint32_t) override
+  void push(const QByteArray &bytes)
   {
-    return 0;
+    m_input.append(bytes);
+  }
+
+  uint32_t read(void *buffer, uint32_t n) override
+  {
+    const auto bytes = m_input.left(n);
+    m_input.remove(0, bytes.size());
+    if (buffer != nullptr) {
+      std::copy(bytes.begin(), bytes.end(), static_cast<char *>(buffer));
+    }
+    return static_cast<uint32_t>(bytes.size());
   }
 
   void flush() override
@@ -96,6 +107,26 @@ public:
 
 private:
   QByteArray m_buffer;
+  QByteArray m_input;
+};
+
+class AudioProxy : public ClientProxy1_8
+{
+public:
+  using ClientProxy1_8::ClientProxy1_8;
+
+  bool parse(const char *code)
+  {
+    return parseMessage(reinterpret_cast<const uint8_t *>(code));
+  }
+
+  std::vector<deskflow::audio::AudioPacket> m_played;
+
+protected:
+  void playAudio(const deskflow::audio::AudioPacket &packet) override
+  {
+    m_played.push_back(packet);
+  }
 };
 
 std::unique_ptr<ClientProxy> makeProxy(int minor, deskflow::IStream *stream, IEventQueue *events)
@@ -220,6 +251,39 @@ void ClientProxyTests::keyUp()
   ProxyUnderTest test(minor);
   test.proxy->keyUp(kKey, kMask, kButton);
   QCOMPARE(test.stream->take(), expected);
+}
+
+void ClientProxyTests::parseMessage_audio_data()
+{
+  QTest::addColumn<QByteArray>("body");
+  QTest::addColumn<bool>("parsed");
+  QTest::addColumn<int>("played");
+
+  const auto format = QByteArray::fromHex("0000bb80 02");
+  QTest::newRow("one frame") << format + QByteArray::fromHex("00000004 01020304") << true << 1;
+  QTest::newRow("bad channels") << QByteArray::fromHex("0000bb80 09 00000004 01020304") << true << 0;
+  QTest::newRow("partial frame") << format + QByteArray::fromHex("00000003 010203") << true << 0;
+  QTest::newRow("truncated") << format.left(3) << false << 0;
+}
+
+void ClientProxyTests::parseMessage_audio()
+{
+  QFETCH(QByteArray, body);
+  QFETCH(bool, parsed);
+  QFETCH(int, played);
+
+  MockEventQueue events;
+  auto *stream = new CapturingStream;
+  AudioProxy proxy("client", stream, reinterpret_cast<Server *>(0x1), &events);
+  stream->push(body);
+
+  QCOMPARE(proxy.parse("DAUD"), parsed);
+  QCOMPARE(static_cast<int>(proxy.m_played.size()), played);
+  if (played == 1) {
+    QCOMPARE(proxy.m_played.front().sampleRate, 48000U);
+    QCOMPARE(proxy.m_played.front().channels, static_cast<uint8_t>(2));
+    QCOMPARE(QByteArray::fromStdString(proxy.m_played.front().pcm), QByteArray::fromHex("01020304"));
+  }
 }
 
 QTEST_MAIN(ClientProxyTests)

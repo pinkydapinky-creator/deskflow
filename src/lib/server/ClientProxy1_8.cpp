@@ -5,10 +5,13 @@
  */
 
 #include "base/Log.h"
+#include "common/Settings.h"
 #include "deskflow/KeyboardLayoutManager.h"
 #include "deskflow/ProtocolUtil.h"
 
 #include "ClientProxy1_8.h"
+
+#include <cstring>
 
 ClientProxy1_8::ClientProxy1_8(
     const std::string &name, deskflow::IStream *adoptedStream, Server *server, IEventQueue *events
@@ -16,6 +19,40 @@ ClientProxy1_8::ClientProxy1_8(
     : ClientProxy1_7(name, adoptedStream, server, events)
 {
   synchronizeLanguages();
+}
+
+bool ClientProxy1_8::parseMessage(const uint8_t *code)
+{
+  if (memcmp(code, kMsgDAudio, 4) == 0) {
+    return recvAudio();
+  }
+  return ClientProxy1_7::parseMessage(code);
+}
+
+bool ClientProxy1_8::recvAudio()
+{
+  deskflow::audio::AudioPacket packet;
+  if (!ProtocolUtil::readf(getStream(), kMsgDAudio + 4, &packet.sampleRate, &packet.channels, &packet.pcm)) {
+    return false;
+  }
+  if (!packet.isValid()) {
+    LOG_WARN("ignoring invalid audio from \"%s\"", getName().c_str());
+    return true;
+  }
+  if (Settings::value(Settings::Core::AudioSharing).toBool()) {
+    playAudio(packet);
+  }
+  return true;
+}
+
+void ClientProxy1_8::playAudio(const deskflow::audio::AudioPacket &packet)
+{
+  if (!m_audioPlayer) {
+    m_audioPlayer = deskflow::audio::createPlayer();
+  }
+  if (m_audioPlayer) {
+    m_audioPlayer->play(packet);
+  }
 }
 
 void ClientProxy1_8::synchronizeLanguages() const

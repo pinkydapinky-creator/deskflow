@@ -22,6 +22,8 @@ private Q_SLOTS:
   void keyRepeat();
   void keyUp_data();
   void keyUp();
+  void parseMessage_audio_data();
+  void parseMessage_audio();
 
 private:
   Log m_log;

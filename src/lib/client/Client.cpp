@@ -35,6 +35,26 @@
 #include <cstdlib>
 #include <cstring>
 
+namespace {
+
+class AudioEventData : public EventData
+{
+public:
+  explicit AudioEventData(deskflow::audio::AudioPacket &&packet) : m_packet(std::move(packet))
+  {
+  }
+
+  const deskflow::audio::AudioPacket &packet() const
+  {
+    return m_packet;
+  }
+
+private:
+  deskflow::audio::AudioPacket m_packet;
+};
+
+} // namespace
+
 //
 // Client
 //
@@ -327,6 +347,7 @@ void Client::setOptions(const OptionsList &options)
     return;
   }
 
+  bool shareAudio = false;
   for (auto index = options.begin(); index != options.end(); ++index) {
     const OptionID id = *index;
     if (id == kOptionClipboardSharing) {
@@ -341,6 +362,11 @@ void Client::setOptions(const OptionsList &options)
       index++;
       if (index != options.end()) {
         m_maximumClipboardSize = *index;
+      }
+    } else if (id == kOptionAudioSharing) {
+      index++;
+      if (index != options.end()) {
+        shareAudio = (*index != 0);
       }
     } else if (id == kOptionRelativeMouseMoves) {
       index++;
@@ -358,7 +384,26 @@ void Client::setOptions(const OptionsList &options)
     LOG_INFO("clipboard sharing is disabled because the server set the maximum clipboard size to 0");
   }
 
+  setAudioSharing(shareAudio && Settings::value(Settings::Core::AudioSharing).toBool());
+
   m_computer->setOptions(options);
+}
+
+void Client::setAudioSharing(bool enabled)
+{
+  if (!enabled) {
+    m_audioCapture.reset();
+    return;
+  }
+  if (m_audioCapture) {
+    return;
+  }
+
+  // captured on another thread, but only this one may write to the server
+  m_audioCapture = deskflow::audio::startCapture([events = m_events,
+                                                  target = getEventTarget()](deskflow::audio::AudioPacket &&packet) {
+    events->addEvent(Event(EventTypes::AudioCaptured, target, new AudioEventData(std::move(packet))));
+  });
 }
 
 void Client::saveRelativeRestorePosition()
@@ -494,6 +539,9 @@ bool Client::setupComputer(int16_t protocolMinor)
     m_events->addHandler(EventTypes::ClipboardGrabbed, getEventTarget(), [this](const auto &e) {
       handleClipboardGrabbed(e);
     });
+    m_events->addHandler(EventTypes::AudioCaptured, getEventTarget(), [this](const auto &e) {
+      handleAudioCaptured(e);
+    });
   }
   return m_server != nullptr;
 }
@@ -539,6 +587,7 @@ void Client::cleanupConnection()
 
 void Client::cleanupComputer()
 {
+  m_audioCapture.reset();
   if (m_server != nullptr) {
     if (m_ready) {
       m_computer->disable();
@@ -546,6 +595,7 @@ void Client::cleanupComputer()
     }
     m_events->removeHandler(EventTypes::ComputerShapeChanged, getEventTarget());
     m_events->removeHandler(EventTypes::ClipboardGrabbed, getEventTarget());
+    m_events->removeHandler(EventTypes::AudioCaptured, getEventTarget());
     delete m_server;
     m_server = nullptr;
   }
@@ -661,6 +711,14 @@ void Client::handleClipboardGrabbed(const Event &event)
   // otherwise we'll wait until we leave.
   if (!m_active) {
     sendClipboard(info->m_id);
+  }
+}
+
+void Client::handleAudioCaptured(const Event &event)
+{
+  // sound that was captured before sharing stopped may still arrive here
+  if (m_server != nullptr && m_audioCapture) {
+    m_server->onAudioCaptured(static_cast<const AudioEventData *>(event.getDataObject())->packet());
   }
 }
 

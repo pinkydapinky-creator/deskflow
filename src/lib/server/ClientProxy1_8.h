@@ -6,7 +6,10 @@
 
 #pragma once
 
+#include "audio/Audio.h"
 #include "server/ClientProxy1_7.h"
+
+#include <memory>
 
 class ClientProxy1_8 : public ClientProxy1_7
 {
@@ -17,6 +20,13 @@ public:
   void keyDown(KeyID, KeyModifierMask, KeyButton, const std::string &) override;
   void keyRepeat(KeyID, KeyModifierMask, int32_t count, KeyButton, const std::string &) override;
 
+protected:
+  bool parseMessage(const uint8_t *code) override;
+  virtual void playAudio(const deskflow::audio::AudioPacket &packet);
+
 private:
   void synchronizeLanguages() const;
+  bool recvAudio();
+
+  std::unique_ptr<deskflow::audio::IAudioPlayer> m_audioPlayer;
 };

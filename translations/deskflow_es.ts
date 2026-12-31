@@ -1291,6 +1291,14 @@ Al habilitar esta opción, se deshabilitará la interfaz gráfica de usuario (GU
         <source>Remove all settings</source>
         <translation type="unfinished">Eliminar todas las configuraciones</translation>
     </message>
+    <message>
+        <source>Available with a Windows server and Mac clients (macOS 14.2 or later)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Play the sound of clients on the server</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>SettingsDialogButtonBox</name>

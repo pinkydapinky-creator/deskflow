@@ -8,8 +8,10 @@
 
 #include "server/Server.h"
 
+#include "audio/Audio.h"
 #include "base/IEventQueue.h"
 #include "base/Log.h"
+#include "common/Settings.h"
 #include "deskflow/AppUtil.h"
 #include "deskflow/Computer.h"
 #include "deskflow/DeskflowException.h"
@@ -1073,6 +1075,12 @@ void Server::sendOptions(BaseClientProxy *client) const
     }
   }
 
+  // ask clients for their sound, those that do not know the option ignore it
+  if (client != m_primaryClient && deskflow::audio::isPlaybackSupported()) {
+    optionsList.push_back(kOptionAudioSharing);
+    optionsList.push_back(Settings::value(Settings::Core::AudioSharing).toBool() ? 1 : 0);
+  }
+
   // send the options
   client->resetOptions();
   client->setOptions(optionsList);
@@ -1115,10 +1123,8 @@ void Server::processOptions()
     } else if (id == kOptionClipboardSharingSize) {
       if (value <= 0) {
         m_maximumClipboardSize = 0;
-        LOG_INFO(
-            "clipboard sharing is disabled because the "
-            "maximum shared clipboard size is set to 0"
-        );
+        LOG_INFO("clipboard sharing is disabled because the "
+                 "maximum shared clipboard size is set to 0");
       } else {
         m_maximumClipboardSize = static_cast<size_t>(value);
       }

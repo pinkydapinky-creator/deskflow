@@ -233,6 +233,9 @@ enum class EventTypes : uint32_t
   /// This event is sent whenever a clipboard chunk is transferred.
   ClipboardSending,
 
+  /// This event is sent on the client when it has captured sound. The data object is an AudioEventData.
+  AudioCaptured,
+
   /// Start libei
   EIConnected,
 

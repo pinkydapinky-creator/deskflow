@@ -45,6 +45,10 @@
 	<key>com.apple.security.networking.local</key>
 	<true/>
 
+	<!-- Sound of this computer, played by the server -->
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>Deskflow sends the sound of this Mac to the computer that shares its keyboard and mouse.</string>
+
 	<!-- Accessibility Entitlements -->
 	<key>com.apple.security.accessibility</key>
 	<array>

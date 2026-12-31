@@ -10,6 +10,7 @@
 
 #include "deskflow/IClient.h"
 
+#include "audio/Audio.h"
 #include "base/Event.h"
 #include "base/EventTypes.h"
 #include "common/Enums.h"
@@ -17,6 +18,7 @@
 #include "net/NetworkAddress.h"
 
 #include <climits>
+#include <memory>
 #include <string>
 
 class Event;
@@ -193,6 +195,7 @@ public:
 private:
   void saveRelativeRestorePosition();
   void sendClipboard(ClipboardID);
+  void setAudioSharing(bool enabled);
   void sendEvent(deskflow::EventTypes);
   void sendConnectionFailedEvent(const char *msg);
   void setupConnecting();
@@ -213,6 +216,7 @@ private:
   void handleDisconnectRequested(const Event &event);
   void handleShapeChanged();
   void handleClipboardGrabbed(const Event &event);
+  void handleAudioCaptured(const Event &event);
   void handleHello();
   void handleSuspend();
   void handleResume();
@@ -238,6 +242,7 @@ private:
   IEventQueue *m_events = nullptr;
   bool m_useSecureNetwork = false;
   bool m_enableClipboard = true;
+  std::unique_ptr<deskflow::audio::IAudioCapture> m_audioCapture;
   bool m_relativeMouseMoves = false;
   bool m_hasRelativeRestorePosition = false;
   int32_t m_relativeRestoreX = 0;

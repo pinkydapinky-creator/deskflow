@@ -48,6 +48,7 @@ public:
   };
   struct Core
   {
+    inline static const auto AudioSharing = QStringLiteral("core/audioSharing");
     inline static const auto CoreMode = QStringLiteral("core/coreMode");
     inline static const auto Interface = QStringLiteral("core/interface");
     inline static const auto LastVersion = QStringLiteral("core/lastVersion");
@@ -280,6 +281,7 @@ private:
     , Client::RemoteHost
     , Client::YScrollScale
     , Client::XScrollScale
+    , Core::AudioSharing
     , Core::CoreMode
     , Core::Interface
     , Core::LastVersion
@@ -368,6 +370,7 @@ private:
   // When checking the default values this list contains the ones that default to true.
   inline static const QStringList m_defaultTrueValues = {
       Core::UseHooks
+    , Core::AudioSharing
     , Gui::CloseToTray
     , Gui::CloseReminder
     , Gui::LogExpanded

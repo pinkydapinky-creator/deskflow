@@ -1,0 +1,60 @@
+# SPDX-FileCopyrightText: (C) 2026 Deskflow Developers
+# SPDX-License-Identifier: MIT
+
+# Builds an unsigned Mac app from this branch, for people who have no Mac tools installed.
+name: Mac app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/client-audio]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Install dependencies
+        uses: ./.github/actions/install-dependencies
+        with:
+          qt-version: 6.12
+
+      - name: Configure
+        run: >
+          cmake -Bbuild -DCMAKE_BUILD_TYPE=Release -DSKIP_BUILD_TESTS=ON
+          -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+          -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=14
+
+      - name: Build
+        run: cmake --build build -j4
+
+      - name: Test
+        run: ctest --test-dir build/src/unittests -j4 --timeout 120 --output-on-failure
+
+      - name: Package
+        run: |
+          cmake --install build --prefix "$PWD/dist"
+          app=dist/Deskflow.app
+          # Without a developer certificate the hardened runtime refuses to load the bundled Qt.
+          codesign --force --deep --sign - "$app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          plutil -extract NSAudioCaptureUsageDescription raw "$app/Contents/Info.plist"
+          "$app/Contents/MacOS/deskflow-core" --version
+          ditto -c -k --keepParent "$app" Deskflow-audio-macos-arm64.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Deskflow-audio-macos-arm64
+          path: Deskflow-audio-macos-arm64.zip
+          if-no-files-found: error

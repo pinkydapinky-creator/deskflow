@@ -8,6 +8,7 @@
 
 #include "client/ServerProxy.h"
 
+#include "audio/Audio.h"
 #include "base/IEventQueue.h"
 #include "base/Log.h"
 #include "client/Client.h"
@@ -735,6 +736,11 @@ void ServerProxy::screensaver()
 
   // forward
   m_client->screensaver(on != 0);
+}
+
+void ServerProxy::onAudioCaptured(const deskflow::audio::AudioPacket &packet)
+{
+  ProtocolUtil::writef(m_stream, kMsgDAudio, packet.sampleRate, static_cast<uint32_t>(packet.channels), &packet.pcm);
 }
 
 void ServerProxy::resetOptions()
